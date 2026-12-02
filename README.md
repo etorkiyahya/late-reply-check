@@ -52,25 +52,42 @@ assert store.replies(session) == []
 
 ## Testing
 
-Run the complete test suite:
+### Try the deletion check in your application
+
+From the root of this checkout, run the following command with Python 3.10 or later.
+
+```bash
+python -m unittest -v test_store_contract
+```
+
+The worker reads a conversation, the user deletes it, and the worker finishes its
+reply on its original connection. The check expects the write and a later retry
+after reopening the database to be rejected. A second conversation must still
+accept replies and keep its history. The check uses a fresh temporary database
+and fixes the order of the operations, so it needs no API key or timing delays.
+
+To run it against your own storage code, copy
+[`test_store_contract.py`](test_store_contract.py) into your test suite and replace
+its `open_store` import with your own factory. Each call to `open_store(path)`
+should open an independent context-managed handle to the same test database.
+The adapter needs four methods. `open_session()` returns a new ID,
+`save_reply(id, text)` returns a boolean, `delete_session(id)` commits the deletion,
+and `replies(id)` returns the stored texts in order.
+
+If you try it in another application, you can [share the result in an issue](https://github.com/etorkiyahya/late-reply-check/issues/new).
+Include the storage adapter, the command you ran, and what you observed. A link to
+a public integration is welcome. Use synthetic messages for examples.
+
+### Run the full suite
 
 ```bash
 python -m unittest discover -v
 ```
 
-## Verified CI results
-
-| Python version | Tests | Result |
-|---|---:|---|
-| 3.10 | 16/16 | PASS |
-| 3.11 | 16/16 | PASS |
-| 3.12 | 16/16 | PASS |
-| 3.13 | 16/16 | PASS |
-| 3.14 | 16/16 | PASS |
-
-Total: 80 successful test executions across five Python versions.
-
-[Verified GitHub Actions run](https://github.com/etorkiyahya/late-reply-check/actions/runs/46031066638)
+GitHub Actions runs the suite on Python 3.10 through 3.14.
+[Current test runs](https://github.com/etorkiyahya/late-reply-check/actions/workflows/tests.yml)
+and the [v0.2.0 test run](https://github.com/etorkiyahya/late-reply-check/actions/runs/46873326733)
+show the result for each version.
 
 The test suite covers concurrent writes and deletion, independent processes, transaction rollback, foreign-key integrity, session isolation, Unicode handling, and persistence after reopening the database.
 
