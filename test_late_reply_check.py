@@ -51,6 +51,17 @@ class TestLateReplyCheck(unittest.TestCase):
         self.assertRaises(TypeError, self.store.save_reply, self.session, "one", content="two")
         self.assertEqual(self.store.replies(self.session), ["first", "second"])
 
+    def test_nontext_session_ids_cannot_read_or_change_history(self) -> None:
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("INSERT INTO sessions(id) VALUES ('123')")
+        self.assertTrue(self.store.save_reply("123", "keep"))
+        for invalid in (123, b"123", None):
+            with self.subTest(invalid=invalid):
+                self.assertRaises(TypeError, self.store.replies, invalid)
+                self.assertRaises(TypeError, self.store.delete_session, invalid)
+                self.assertRaises(TypeError, self.store.save_reply, invalid, "new")
+        self.assertEqual(self.store.replies("123"), ["keep"])
+
     def test_invalid_reply_leaves_history_empty(self) -> None:
         for value in ("", "  ", None, 123):
             with self.subTest(value=value):
@@ -148,6 +159,55 @@ class TestLateReplyCheck(unittest.TestCase):
             self.assertTrue(future.result(timeout=5))
         self.assertEqual(self.store.replies(self.session), ["slow", "fast"])
 
+    def test_new_reader_can_open_during_a_write(self) -> None:
+        for mode in ("DELETE", "WAL"):
+            with self.subTest(mode=mode):
+                path = self.path.with_name(f"reader-{mode}.sqlite3")
+                with ReplyStore(path) as setup:
+                    session = setup.open_session()
+                    setup.save_reply(session, "committed")
+                with closing(sqlite3.connect(path)) as writer:
+                    journal = writer.execute(f"PRAGMA journal_mode = {mode}").fetchone()
+                    self.assertEqual(journal, (mode.lower(),))
+                    writer.execute("BEGIN IMMEDIATE")
+                    writer.execute(
+                        "INSERT INTO replies(session_id, body) VALUES (?, ?)", (session, "pending")
+                    )
+                    with ReplyStore(path, timeout=0) as reader:
+                        self.assertEqual(reader.replies(session), ["committed"])
+                        writer.commit()
+                        self.assertEqual(reader.replies(session), ["committed", "pending"])
+
+    def test_busy_writes_can_be_retried_on_the_same_store(self) -> None:
+        with ReplyStore(self.path, timeout=0) as worker, closing(sqlite3.connect(self.path)) as db:
+            db.execute("BEGIN IMMEDIATE")
+            with self.assertRaises(sqlite3.OperationalError):
+                worker.save_reply(self.session, "try once")
+            with self.assertRaises(sqlite3.OperationalError):
+                worker.delete_session(self.session)
+            db.rollback()
+            self.assertEqual(worker.replies(self.session), [])
+            self.assertTrue(worker.save_reply(self.session, "retry"))
+            self.assertEqual(worker.replies(self.session), ["retry"])
+            self.assertTrue(worker.delete_session(self.session))
+            self.assertFalse(worker.save_reply(self.session, "late"))
+
+    def test_busy_commit_rolls_back_deletion_and_history_together(self) -> None:
+        self.assertTrue(self.store.save_reply(self.session, "keep"))
+        with ReplyStore(self.path, timeout=0) as worker, closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute("PRAGMA journal_mode = DELETE").fetchone(), ("delete",))
+            db.execute("BEGIN")
+            self.assertEqual(db.execute("SELECT count(*) FROM replies").fetchone(), (1,))
+            # In rollback-journal mode this reader lets a writer start, but blocks its commit.
+            with self.assertRaises(sqlite3.OperationalError):
+                worker.delete_session(self.session)
+            db.rollback()
+            self.assertEqual(worker.replies(self.session), ["keep"])
+            self.assertTrue(worker.save_reply(self.session, "still active"))
+            self.assertTrue(worker.delete_session(self.session))
+        self.assertEqual(self.store.replies(self.session), [])
+        self.assertFalse(self.store.save_reply(self.session, "late"))
+
     def test_session_ids_are_distinct(self) -> None:
         self.assertEqual(len({self.store.open_session() for _ in range(32)}), 32)
 
@@ -184,7 +244,7 @@ class TestLateReplyCheck(unittest.TestCase):
             self.assertFalse(second.save_reply(self.session, "late"))
             self.assertEqual(second.replies(self.session), [])
 
-    def test_upgrade_preserves_legacy_history(self) -> None:
+    def _make_legacy_database(self) -> Path:
         path = self.path.with_name("legacy.sqlite3")
         with closing(sqlite3.connect(path)) as db, db:
             db.executescript("""
@@ -192,9 +252,14 @@ class TestLateReplyCheck(unittest.TestCase):
                 CREATE TABLE replies(id INTEGER PRIMARY KEY AUTOINCREMENT,
                     session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
                     content TEXT NOT NULL);
+                CREATE INDEX replies_session_id ON replies(session_id, id);
                 INSERT INTO sessions VALUES ('legacy');
                 INSERT INTO replies(session_id, content) VALUES ('legacy', 'original');
             """)
+        return path
+
+    def test_upgrade_preserves_legacy_history(self) -> None:
+        path = self._make_legacy_database()
         with ReplyStore(path) as upgraded:
             self.assertEqual(upgraded.replies("legacy"), ["original"])
             self.assertTrue(upgraded.save_reply("legacy", "next"))
@@ -202,6 +267,60 @@ class TestLateReplyCheck(unittest.TestCase):
         with ReplyStore(path) as reopened:
             self.assertFalse(reopened.save_reply("legacy", "late"))
             self.assertEqual(reopened.replies("legacy"), [])
+
+    def test_two_openers_can_upgrade_one_legacy_database(self) -> None:
+        path = self._make_legacy_database()
+        start = threading.Barrier(2, timeout=5)
+
+        def append_after_upgrade(body: str) -> bool:
+            start.wait()
+            with ReplyStore(path) as worker:
+                return worker.save_reply("legacy", body)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(append_after_upgrade, "one")
+            second = pool.submit(append_after_upgrade, "two")
+            self.assertTrue(first.result(timeout=10))
+            self.assertTrue(second.result(timeout=10))
+        with ReplyStore(path) as reopened:
+            original, *added = reopened.replies("legacy")
+            self.assertEqual(original, "original")
+            self.assertCountEqual(added, ["one", "two"])
+
+    def test_schema_without_cascading_deletion_is_left_untouched(self) -> None:
+        path = self.path.with_name("incompatible.sqlite3")
+        with closing(sqlite3.connect(path)) as db:
+            db.executescript("""
+                CREATE TABLE sessions(id TEXT PRIMARY KEY);
+                CREATE TABLE replies(id INTEGER PRIMARY KEY, session_id TEXT, content TEXT);
+                INSERT INTO sessions VALUES ('existing');
+                INSERT INTO replies VALUES (1, 'existing', 'keep');
+            """)
+            original = list(db.iterdump())
+            with (
+                self.assertRaisesRegex(sqlite3.DatabaseError, "ON DELETE CASCADE"),
+                ReplyStore(path),
+            ):
+                pass
+            self.assertEqual(list(db.iterdump()), original)
+
+    def test_failed_upgrade_rolls_back_and_can_be_retried(self) -> None:
+        path = self._make_legacy_database()
+        with closing(sqlite3.connect(path)) as db:
+            db.executescript("""
+                DROP INDEX replies_session_id;
+                CREATE TABLE other(id INTEGER);
+                CREATE INDEX replies_session_id ON other(id);
+            """)
+            original = list(db.iterdump())
+            with self.assertRaises(sqlite3.OperationalError), ReplyStore(path):
+                pass
+            self.assertEqual(list(db.iterdump()), original)
+            db.execute("DROP INDEX replies_session_id")
+        with ReplyStore(path) as upgraded:
+            self.assertEqual(upgraded.replies("legacy"), ["original"])
+            self.assertTrue(upgraded.delete_session("legacy"))
+            self.assertEqual(upgraded.replies("legacy"), [])
 
 
 if __name__ == "__main__":
