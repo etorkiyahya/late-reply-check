@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 
+import test_store_contract
 from late_reply_check import ReplyStore
 
 
@@ -321,6 +322,23 @@ class TestLateReplyCheck(unittest.TestCase):
             self.assertEqual(upgraded.replies("legacy"), ["original"])
             self.assertTrue(upgraded.delete_session("legacy"))
             self.assertEqual(upgraded.replies("legacy"), [])
+
+
+class TestCustomAdapter(unittest.TestCase):
+    def test_contract_uses_supplied_factory_through_reopen(self) -> None:
+        opened: list[Path] = []
+
+        def open_app_store(path: Path) -> ReplyStore:
+            opened.append(path)
+            return ReplyStore(path)
+
+        class AppContract(test_store_contract.TestStoreContract):
+            open_store = staticmethod(open_app_store)
+
+        AppContract("test_worker_finishing_after_deletion").debug()
+        self.assertEqual(len(opened), 3)
+        self.assertEqual(len(set(opened)), 1)
+        self.assertFalse(opened[0].exists())
 
 
 if __name__ == "__main__":

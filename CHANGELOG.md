@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0rc1 - 2026-12-03
 
 - Opening an up-to-date database uses a read transaction. A new reader can
   inspect committed replies while another connection holds a reserved write lock.
@@ -10,6 +10,9 @@
   openers recheck the migration after acquiring the write lock.
 - Added regression coverage for contention, migration rollback and a portable
   deletion check that can run against another application's store.
+- The wheel now includes `late_reply_contract.TestStoreContract`. An application
+  can supply its own store factory and run the same check in its test suite.
+  The standalone check imports the reference implementation only when used.
 - CI also runs on Windows and macOS, checks types in the tests, and exercises an
   installed wheel from outside the source checkout.
 
@@ -23,6 +26,7 @@
 - Explicit `session_id` type validation when saving a reply.
 - Stress, persistence, and `SQLITE_BUSY` regression tests.
 - `ruff` and `mypy` checks in CI.
+
 ## 0.1.0 - 2026-11-27
 
 ### Added
