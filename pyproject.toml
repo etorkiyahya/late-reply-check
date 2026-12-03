@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "late-reply-check"
-version = "0.3.0.dev0"
+version = "0.3.0rc1"
 description = "A dependency-free Python/SQLite reference implementation preventing delayed replies from restoring deleted chat sessions."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -26,6 +26,9 @@ classifiers = [
 [project.urls]
 Homepage = "https://github.com/etorkiyahya/late-reply-check"
 Repository = "https://github.com/etorkiyahya/late-reply-check"
+
+[tool.hatch.build.targets.wheel.force-include]
+"test_store_contract.py" = "late_reply_contract.py"
 
 [tool.ruff]
 line-length = 100

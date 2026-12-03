@@ -33,12 +33,17 @@ If saving commits first, deletion removes the saved replies through foreign-key 
 
 ## Usage
 
-With Python 3.10 or later, run this from the repository directory to install the
-module in your current Python environment.
+With Python 3.10 or later, download the wheel from the
+[GitHub release](https://github.com/etorkiyahya/late-reply-check/releases/tag/v0.3.0rc1).
+Run these commands from the download directory to install it and check the
+bundled SQLite store.
 
 ```bash
-python -m pip install .
+python -m pip install ./late_reply_check-0.3.0rc1-py3-none-any.whl
+python -m unittest -v late_reply_contract
 ```
+
+To install from a source checkout, run `python -m pip install .` in its root.
 
 The application and its background worker can open separate handles to the same file.
 
@@ -77,25 +82,37 @@ rolls back, so the original database can be opened again after the cause is reso
 
 ### Try the deletion check in your application
 
-From the root of this checkout, run the following command with Python 3.10 or later.
-
-```bash
-python -m unittest -v test_store_contract
-```
-
 The worker reads a conversation, the user deletes it, and the worker finishes its
 reply on its original connection. The check expects the write and a later retry
 after reopening the database to be rejected. A second conversation must still
 accept replies and keep its history. The check uses a fresh temporary database
 and fixes the order of the operations, so it needs no API key or timing delays.
 
-To run it against your own storage code, copy
-[`test_store_contract.py`](test_store_contract.py) into your test suite and replace
-its `open_store` import with your own factory. Each call to `open_store(path)`
-should open an independent context-managed handle to the same test database.
-The adapter needs four methods. `open_session()` returns a new ID,
+To test your application, save the following as `test_chat_history.py`. Replace
+the example import from `my_application.history` with your own factory.
+
+```python
+import late_reply_contract
+from my_application.history import open_test_store
+
+
+class TestChatHistory(late_reply_contract.TestStoreContract):
+    open_store = staticmethod(open_test_store)
+```
+
+Run `python -m unittest -v test_chat_history` in your application's test
+environment. Each call to `open_test_store(path)` must open an independent,
+context-managed handle to the same temporary database at the supplied path.
+The test creates synthetic conversations and deletes one of them.
+`open_session()` returns a new string ID,
 `save_reply(id, text)` returns a boolean, `delete_session(id)` commits the deletion,
-and `replies(id)` returns the stored texts in order.
+and `replies(id)` returns a list of the stored texts in order.
+
+For a standalone check, download `chat-history-check-0.3.0rc1.zip` from the
+release. Extract it into your test directory and change the example import in
+the included `test_chat_history.py`. With your own factory, the two Python
+files work without installing the reference store. From this repository's checkout,
+`python -m unittest -v test_store_contract` runs the original reference check.
 
 If you try it in another application, you can [share the result in an issue](https://github.com/etorkiyahya/late-reply-check/issues/new).
 Include the storage adapter, the command you ran, and what you observed. A link to
@@ -132,8 +149,9 @@ Distributed database behavior is outside the current scope.
 
 ## Project status
 
-The latest tagged pre-release is [v0.2.0](https://github.com/etorkiyahya/late-reply-check/releases/tag/v0.2.0).
-Changes on the main branch are recorded in the [changelog](CHANGELOG.md).
+Release notes and packaged downloads are available on the
+[releases page](https://github.com/etorkiyahya/late-reply-check/releases).
+The [changelog](CHANGELOG.md) records changes between versions.
 
 External adoption and production deployment have not yet been established.
 

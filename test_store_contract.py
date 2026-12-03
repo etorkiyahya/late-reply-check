@@ -1,17 +1,34 @@
-"""A portable deletion check. Adapt the open_store import to test another backend."""
+"""A portable deletion check. Override TestStoreContract.open_store to test your backend."""
 
 import unittest
+from contextlib import AbstractContextManager
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Protocol
 
-from late_reply_check import ReplyStore as open_store
+
+class HistoryStore(Protocol):
+    """Operations exercised by the deletion check."""
+
+    def open_session(self) -> str: ...
+    def save_reply(self, session_id: str, text: str, /) -> bool: ...
+    def delete_session(self, session_id: str, /) -> object: ...
+    def replies(self, session_id: str, /) -> list[str]: ...
+
+
+def open_store(path: Path) -> AbstractContextManager[HistoryStore]:
+    from late_reply_check import ReplyStore
+
+    return ReplyStore(path)
 
 
 class TestStoreContract(unittest.TestCase):
+    open_store = staticmethod(open_store)
+
     def test_worker_finishing_after_deletion(self) -> None:
         with TemporaryDirectory() as directory:
             path = Path(directory) / "conversations.sqlite3"
-            with open_store(path) as app, open_store(path) as worker:
+            with self.open_store(path) as app, self.open_store(path) as worker:
                 session = app.open_session()
                 other_session = app.open_session()
                 self.assertIs(app.save_reply(session, "first reply"), True)
@@ -31,7 +48,7 @@ class TestStoreContract(unittest.TestCase):
                 self.assertEqual(app.replies(session), [])
                 self.assertIs(worker.save_reply(other_session, "still active"), True)
 
-            with open_store(path) as restarted:
+            with self.open_store(path) as restarted:
                 self.assertEqual(restarted.replies(session), [])
                 self.assertIs(restarted.save_reply(session, "retried completion"), False)
                 self.assertEqual(restarted.replies(session), [])

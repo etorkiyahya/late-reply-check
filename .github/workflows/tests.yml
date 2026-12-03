@@ -56,6 +56,5 @@ jobs:
           python -m pip wheel --no-deps --wheel-dir "$check_dir" .
           python -m venv "$check_dir/venv"
           "$check_dir/venv/bin/python" -m pip install --no-deps "$check_dir"/*.whl
-          cp test_store_contract.py "$check_dir/"
           cd "$check_dir"
-          ./venv/bin/python -I test_store_contract.py -v
+          ./venv/bin/python -I -m unittest -v late_reply_contract
