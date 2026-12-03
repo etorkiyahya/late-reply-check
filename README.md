@@ -33,22 +33,45 @@ If saving commits first, deletion removes the saved replies through foreign-key 
 
 ## Usage
 
-Requires Python 3.10 or later.
+With Python 3.10 or later, run this from the repository directory to install the
+module in your current Python environment.
+
+```bash
+python -m pip install .
+```
+
+The application and its background worker can open separate handles to the same file.
 
 ```python
 from late_reply_check import ReplyStore
 
-store = ReplyStore("demo.sqlite3")
-
-session = store.open_session()
-
-assert store.save_reply(session, "First reply")
-
-store.delete_session(session)
-
-assert not store.save_reply(session, "Delayed reply")
-assert store.replies(session) == []
+with ReplyStore("demo.sqlite3") as app, ReplyStore("demo.sqlite3") as worker:
+    session = app.open_session()
+    assert worker.save_reply(session, "First reply")
+    assert app.delete_session(session)
+    assert worker.save_reply(session, "Delayed reply") is False
+    assert app.replies(session) == []
 ```
+
+Pass the string returned by `open_session()` to all three operations. A non-string
+ID raises `TypeError`. With a deleted or unknown ID, `save_reply` and
+`delete_session` return `False`, and `replies` returns an empty list.
+
+### When another connection is writing
+
+A newly opened handle can read committed replies while another connection holds
+a reserved write lock on an up-to-date database. The default SQLite lock timeout
+is five seconds. Use `ReplyStore(path, timeout=0)` to report lock contention
+immediately. A busy save or delete raises `sqlite3.OperationalError`. After the
+lock is released, you can retry that operation on the same handle. Retrying a
+save still checks whether the session is active.
+
+### Upgrading a v0.1.0 database
+
+Stop workers running the old version, back up the database and open the same path
+with the new version. The first opener upgrades the schema in one transaction.
+Session IDs and saved replies keep their values. An interrupted or failed upgrade
+rolls back, so the original database can be opened again after the cause is resolved.
 
 ## Testing
 
@@ -84,7 +107,9 @@ a public integration is welcome. Use synthetic messages for examples.
 python -m unittest discover -v
 ```
 
-GitHub Actions runs the suite on Python 3.10 through 3.14.
+GitHub Actions runs the suite on Linux with Python 3.10 through 3.14 and on
+Windows and macOS with Python 3.14. A separate step installs the wheel into an
+empty environment and runs the portable deletion test outside the checkout.
 [Current test runs](https://github.com/etorkiyahya/late-reply-check/actions/workflows/tests.yml)
 and the [v0.2.0 test run](https://github.com/etorkiyahya/late-reply-check/actions/runs/46873326733)
 show the result for each version.
@@ -101,13 +126,14 @@ Session identifiers are not authentication credentials.
 
 Logical deletion does not guarantee physical erasure from database pages, logs, replicas, or backups.
 
-All writers must follow the same transactional rules. SQLite write contention may raise OperationalError. Callers must handle these errors appropriately.
+All writers must follow the same transactional rules. Each process opens its own handle.
 
 Distributed database behavior is outside the current scope.
 
 ## Project status
 
-Initial public implementation with automated regression testing.
+The latest tagged pre-release is [v0.2.0](https://github.com/etorkiyahya/late-reply-check/releases/tag/v0.2.0).
+Changes on the main branch are recorded in the [changelog](CHANGELOG.md).
 
 External adoption and production deployment have not yet been established.
 
@@ -120,18 +146,3 @@ See CONTRIBUTING.md and SECURITY.md.
 ## License
 
 MIT License. See LICENSE.
-## Integration example (FastAPI-like)
-
-```python
-from late_reply_check import ReplyStore
-
-store = ReplyStore("app.sqlite3")
-
-def handle_delete(session_id: str) -> None:
-    store.delete_session(session_id)
-
-def background_worker(session_id: str, reply: str) -> None:
-    if not store.save_reply(session_id, reply):
-        # Session was deleted; drop the reply silently.
-        return
-```

@@ -1,16 +1,28 @@
-## [0.2.0] - 2026-11-27
+# Changelog
+
+## Unreleased
+
+- Opening an up-to-date database uses a read transaction. A new reader can
+  inspect committed replies while another connection holds a reserved write lock.
+- `ReplyStore(path, timeout=...)` accepts a SQLite lock timeout in seconds.
+- Reading, saving and deleting consistently reject non-string session IDs.
+- Opening a database checks the foreign key used to delete replies. Concurrent
+  openers recheck the migration after acquiring the write lock.
+- Added regression coverage for contention, migration rollback and a portable
+  deletion check that can run against another application's store.
+- CI also runs on Windows and macOS, checks types in the tests, and exercises an
+  installed wheel from outside the source checkout.
+
+## 0.2.0 - 2026-12-02
 
 ### Added
+
 - `pyproject.toml` for `pip install -e .` support.
 - `ARCHITECTURE.md` explaining `BEGIN IMMEDIATE` guarantees.
 - `ReplyStore` context manager (`__enter__` / `__exit__`).
-- Explicit `session_id` type validation.
+- Explicit `session_id` type validation when saving a reply.
 - Stress, persistence, and `SQLITE_BUSY` regression tests.
 - `ruff` and `mypy` checks in CI.
-
-
-# Changelog
-
 ## 0.1.0 - 2026-11-27
 
 ### Added
