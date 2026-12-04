@@ -1,0 +1,39 @@
+name: Chat storage check
+description: Share a result or a setup problem from trying the portable deletion check.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reports are public. Use synthetic messages and omit credentials or real conversations.
+        A description of a private app is enough.
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: What did you try?
+      options:
+        - The check passed against my application's store
+        - The check failed against my application's store
+        - I got stuck connecting my application's store
+        - I ran only the bundled example
+    validations:
+      required: true
+  - type: input
+    id: storage
+    attributes:
+      label: Which store did you use?
+      description: Name the database and storage library if you know them.
+      placeholder: SQLite through my app's history module
+    validations:
+      required: true
+  - type: textarea
+    id: observation
+    attributes:
+      label: What happened?
+      description: What happened to the late reply and the other chat after reopening the store? If setup stopped, which step or message did you reach?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How did you run the check?
+      description: If available, include the command, check version, and Python version. A small adapter snippet can help us repeat the result.
