@@ -6,15 +6,11 @@ body:
       value: |
         Reports are public. Use synthetic messages and omit credentials or real conversations.
         A description of a private app is enough.
-  - type: dropdown
+  - type: input
     id: outcome
     attributes:
-      label: What did you try?
-      options:
-        - The check passed against my application's store
-        - The check failed against my application's store
-        - I got stuck connecting my application's store
-        - I ran only the bundled example
+      label: What was the result?
+      description: Say whether the check passed, failed, or stopped during setup. Mention if you ran only the bundled example.
     validations:
       required: true
   - type: input
