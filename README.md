@@ -80,6 +80,29 @@ rolls back, so the original database can be opened again after the cause is reso
 
 ## Testing
 
+### Try the FastAPI example
+
+Download [fastapi_chat.py](examples/fastapi_chat.py) and run it with
+[uv](https://docs.astral.sh/uv/). The script installs its dependencies in an
+isolated environment and uses the published SQLite package.
+
+```bash
+uv run fastapi_chat.py -v
+```
+
+Two tests send HTTP requests to a FastAPI app in the same process, using a
+temporary database. In the first, the app pauses reply generation while a
+second request deletes the chat. The late request returns `404` and the other
+chat still accepts replies. In the second, a reply returns `201` before the
+delete arrives. Both checks reopen the database to verify the stored history.
+
+To run the example against local source, use these commands from the repository root.
+
+```bash
+python -m pip install "fastapi>=0.115,<1" "httpx>=0.28,<1"
+python -m unittest -v examples.fastapi_chat
+```
+
 ### Try the deletion check in your application
 
 The worker reads a conversation, the user deletes it, and the worker finishes its
