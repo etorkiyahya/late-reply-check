@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0rc2 - 2026-12-04
+
+- The portable test kit now opens a new conversation after deleting the most
+  recent one. It verifies that the new handle is distinct and that a late reply
+  or a retry after reopening the store cannot appear in the new history.
+
 ## 0.3.0rc1 - 2026-12-03
 
 - Opening an up-to-date database uses a read transaction. A new reader can

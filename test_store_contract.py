@@ -54,6 +54,30 @@ class TestStoreContract(unittest.TestCase):
                 self.assertEqual(restarted.replies(session), [])
                 self.assertEqual(restarted.replies(other_session), ["keep this", "still active"])
 
+    def test_new_conversation_after_deletion_keeps_its_own_history(self) -> None:
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "conversations.sqlite3"
+            with self.open_store(path) as app, self.open_store(path) as worker:
+                old = app.open_session()
+                self.assertIs(app.save_reply(old, "old conversation"), True)
+                self.assertEqual(worker.replies(old), ["old conversation"])
+                app.delete_session(old)
+
+                # Creating the next chat after deleting the newest one can expose ID reuse.
+                new = app.open_session()
+                self.assertNotEqual(
+                    new, old, "A new conversation reused the deleted conversation's handle"
+                )
+                self.assertEqual(app.replies(new), [])
+                self.assertIs(app.save_reply(new, "new conversation"), True)
+                self.assertIs(worker.save_reply(old, "late completion"), False)
+                self.assertEqual(app.replies(new), ["new conversation"])
+
+            with self.open_store(path) as restarted:
+                self.assertIs(restarted.save_reply(old, "retried completion"), False)
+                self.assertEqual(restarted.replies(old), [])
+                self.assertEqual(restarted.replies(new), ["new conversation"])
+
 
 if __name__ == "__main__":
     unittest.main()
