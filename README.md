@@ -131,15 +131,60 @@ The test creates synthetic conversations and deletes one of them.
 `save_reply(id, text)` returns a boolean, `delete_session(id)` commits the deletion,
 and `replies(id)` returns a list of the stored texts in order.
 
-For a standalone check, download `chat-history-check-0.3.0rc1.zip` from the
-release. Extract it into your test directory and change the example import in
+For a standalone check, download the
+[two-file test kit](https://github.com/etorkiyahya/late-reply-check/releases/download/v0.3.0rc1/chat-history-check-0.3.0rc1.zip).
+Extract it into your test directory and change the example import in
 the included `test_chat_history.py`. With your own factory, the two Python
 files work without installing the reference store. From this repository's checkout,
 `python -m unittest -v test_store_contract` runs the original reference check.
 
-If you try it in another application, you can [share the result in an issue](https://github.com/etorkiyahya/late-reply-check/issues/new).
-Include the storage adapter, the command you ran, and what you observed. A link to
-a public integration is welcome. Use synthetic messages for examples.
+#### Connecting a store with integer conversation IDs
+
+Suppose your app's `create_chat()` returns an integer, `append_reply()` returns
+the number of replies inserted (zero or one), and `reply_texts()` returns stored
+texts oldest first. Put this example in `history_adapter.py` next to the test.
+Replace the import and method names with those from your application.
+
+```python
+from contextlib import contextmanager
+
+from my_application.history import open_history
+
+
+class ChatHistoryAdapter:
+    def __init__(self, history):
+        self.history = history
+
+    def open_session(self):
+        return str(self.history.create_chat())
+
+    def save_reply(self, chat_id, text):
+        return self.history.append_reply(int(chat_id), text) == 1
+
+    def delete_session(self, chat_id):
+        self.history.delete_chat(int(chat_id))
+
+    def replies(self, chat_id):
+        return list(self.history.reply_texts(int(chat_id)))
+
+
+@contextmanager
+def open_test_store(path):
+    with open_history(path) as history:
+        yield ChatHistoryAdapter(history)
+```
+
+In `test_chat_history.py`, use `from history_adapter import open_test_store`.
+Run `python -m unittest -v test_chat_history` from that directory. The test
+opens two handles to the same file, closes them, and opens a third. Have
+`open_history(path)` use the supplied test path each time. The adapter should
+call the same write and delete operations as your app and let unexpected errors
+reach the test. A pre-check that skips the write would hide how a late reply is
+actually handled.
+
+You can [report a result or a setup problem](https://github.com/etorkiyahya/late-reply-check/issues/new?template=integration-result.yml).
+Tell us which store you tried and what the check observed, even if you got stuck
+before the first write.
 
 ### Run the full suite
 
