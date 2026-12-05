@@ -3,7 +3,7 @@
 # dependencies = [
 #     "fastapi>=0.115,<1",
 #     "httpx>=0.28,<1",
-#     "late-reply-check @ https://github.com/etorkiyahya/late-reply-check/releases/download/v0.3.0rc1/late_reply_check-0.3.0rc1-py3-none-any.whl#sha256=25c94854b2b51ffa904a893f9b9260cbd3a88f0d33ce2f116f893e633422ac60",
+#     "late-reply-check @ https://github.com/etorkiyahya/late-reply-check/releases/download/v0.3.0rc2/late_reply_check-0.3.0rc2-py3-none-any.whl#sha256=c46a7e1a22893603d7257ddb0a6a5f67658d5d1ffe8a7d7b2a97443f67674b6a",
 # ]
 # ///
 """Run with `uv run fastapi_chat.py -v` or from the checkout with unittest."""
@@ -23,7 +23,8 @@ ReplyGenerator = Callable[[list[str]], Awaitable[str]]
 
 
 def create_app(store: ReplyStore, generate: ReplyGenerator) -> FastAPI:
-    app = FastAPI()
+    # This in-process example checks HTTP responses and SQLite state directly.
+    app = FastAPI(telemetry={"logs": False})
 
     @app.post("/chats/{chat_id}/replies", status_code=201)
     async def reply(chat_id: str) -> str:
