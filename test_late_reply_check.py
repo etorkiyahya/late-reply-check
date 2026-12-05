@@ -305,6 +305,55 @@ class TestLateReplyCheck(unittest.TestCase):
                 pass
             self.assertEqual(list(db.iterdump()), original)
 
+    def test_incompatible_session_key_is_rejected_before_upgrade(self) -> None:
+        cases: list[tuple[str, int | bytes]] = [
+            ("(id INTEGER PRIMARY KEY)", 9),
+            ("(id INTEGER PRIMARY KEY AUTOINCREMENT, UNIQUE(id))", 9),
+        ]
+        if sqlite3.sqlite_version_info >= (3, 37, 0):
+            cases.extend(
+                [
+                    ("(id INT PRIMARY KEY) STRICT", 9),
+                    ("(id BLOB PRIMARY KEY) STRICT", b"stored key"),
+                    ("(id INTEGER PRIMARY KEY) WITHOUT ROWID, STRICT", 9),
+                ]
+            )
+        for index, (schema, original_id) in enumerate(cases):
+            path = self.path.with_name(f"numeric-key-{index}.sqlite3")
+            with self.subTest(schema=schema), closing(sqlite3.connect(path)) as db:
+                with db:
+                    db.execute(f"CREATE TABLE sessions {schema}")
+                    db.execute("INSERT INTO sessions(id) VALUES (?)", (original_id,))
+                original = list(db.iterdump())
+                with (
+                    self.assertRaisesRegex(sqlite3.DatabaseError, r"sessions\.id.*text"),
+                    ReplyStore(path),
+                ):
+                    pass
+                self.assertEqual(list(db.iterdump()), original)
+
+    def test_compatible_session_keys_still_accept_generated_ids(self) -> None:
+        schemas = [
+            "(id INT PRIMARY KEY)",
+            "(id INTEGER PRIMARY KEY DESC)",
+            "(id INTEGER PRIMARY KEY) WITHOUT ROWID",
+        ]
+        if sqlite3.sqlite_version_info >= (3, 37, 0):
+            schemas.extend(["(id TEXT PRIMARY KEY) STRICT", "(id ANY PRIMARY KEY) STRICT"])
+        for index, schema in enumerate(schemas):
+            path = self.path.with_name(f"compatible-key-{index}.sqlite3")
+            with self.subTest(schema=schema), closing(sqlite3.connect(path)) as db:
+                with db:
+                    db.execute(f"CREATE TABLE sessions {schema}")
+                    db.execute("INSERT INTO sessions(id) VALUES ('older-chat')")
+                with ReplyStore(path) as store:
+                    session = store.open_session()
+                    self.assertTrue(store.save_reply("older-chat", "keep"))
+                    self.assertTrue(store.save_reply(session, "new"))
+                    self.assertTrue(store.delete_session(session))
+                    self.assertFalse(store.save_reply(session, "late"))
+                    self.assertEqual(store.replies("older-chat"), ["keep"])
+
     def test_failed_upgrade_rolls_back_and_can_be_retried(self) -> None:
         path = self._make_legacy_database()
         with closing(sqlite3.connect(path)) as db:

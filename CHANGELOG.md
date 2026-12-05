@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0rc3 - 2026-12-05
+
+- Opening an existing database checks whether SQLite allows text IDs in the
+  session primary key before changing the schema. Integer rowid aliases and
+  incompatible `STRICT` key types now raise `sqlite3.DatabaseError` at open.
+
 ## 0.3.0rc2 - 2026-12-05
 
 - The portable test kit now opens a new conversation after deleting the most
