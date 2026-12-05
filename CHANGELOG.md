@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0rc2 - 2026-12-05
+
+- The portable test kit now opens a new conversation after deleting the most
+  recent one. It verifies that the new handle is distinct and that a late reply
+  or a retry after reopening the store cannot appear in the new history.
+- The in-process FastAPI example disables its optional OpenTelemetry log hook.
+  Its HTTP tests now run with FastAPI 0.165.1 and OpenTelemetry API 1.46.0.
+
 ## 0.3.0rc1 - 2026-12-03
 
 - Opening an up-to-date database uses a read transaction. A new reader can

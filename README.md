@@ -34,12 +34,12 @@ If saving commits first, deletion removes the saved replies through foreign-key 
 ## Usage
 
 With Python 3.10 or later, download the wheel from the
-[GitHub release](https://github.com/etorkiyahya/late-reply-check/releases/tag/v0.3.0rc1).
+[GitHub release](https://github.com/etorkiyahya/late-reply-check/releases/tag/v0.3.0rc2).
 Run these commands from the download directory to install it and check the
 bundled SQLite store.
 
 ```bash
-python -m pip install ./late_reply_check-0.3.0rc1-py3-none-any.whl
+python -m pip install ./late_reply_check-0.3.0rc2-py3-none-any.whl
 python -m unittest -v late_reply_contract
 ```
 
@@ -108,8 +108,11 @@ python -m unittest -v examples.fastapi_chat
 The worker reads a conversation, the user deletes it, and the worker finishes its
 reply on its original connection. The check expects the write and a later retry
 after reopening the database to be rejected. A second conversation must still
-accept replies and keep its history. The check uses a fresh temporary database
-and fixes the order of the operations, so it needs no API key or timing delays.
+accept replies and keep its history. A second test deletes the most recently
+created conversation and then opens a new one. It checks that the two handles
+are distinct and that the new history contains only its own reply, even after
+the old worker retries. Both tests use a fresh temporary database and fix the
+order of operations, so they need no API key or timing delays.
 
 To test your application, save the following as `test_chat_history.py`. Replace
 the example import from `my_application.history` with your own factory.
@@ -132,18 +135,22 @@ The test creates synthetic conversations and deletes one of them.
 and `replies(id)` returns a list of the stored texts in order.
 
 For a standalone check, download the
-[two-file test kit](https://github.com/etorkiyahya/late-reply-check/releases/download/v0.3.0rc1/chat-history-check-0.3.0rc1.zip).
+[two-file test kit](https://github.com/etorkiyahya/late-reply-check/releases/download/v0.3.0rc2/chat-history-check-0.3.0rc2.zip).
 Extract it into your test directory and change the example import in
 the included `test_chat_history.py`. With your own factory, the two Python
 files work without installing the reference store. From this repository's checkout,
-`python -m unittest -v test_store_contract` runs the original reference check.
+`python -m unittest -v test_store_contract` runs both scenarios against the reference store.
 
 #### Connecting a store with integer conversation IDs
 
 Suppose your app's `create_chat()` returns an integer, `append_reply()` returns
 the number of replies inserted (zero or one), and `reply_texts()` returns stored
 texts oldest first. Put this example in `history_adapter.py` next to the test.
-Replace the import and method names with those from your application.
+Replace the import and method names with those from your application. Converting
+an integer to a string preserves the underlying ID. If your store recycles
+that number, expose a persistent conversation ID or include a generation in the
+handle and check it when writing. SQLite describes when it can
+[reuse a deleted row ID](https://www.sqlite.org/autoinc.html).
 
 ```python
 from contextlib import contextmanager
