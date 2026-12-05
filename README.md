@@ -96,12 +96,7 @@ second request deletes the chat. The late request returns `404` and the other
 chat still accepts replies. In the second, a reply returns `201` before the
 delete arrives. Both checks reopen the database to verify the stored history.
 
-To run the example against local source, use these commands from the repository root.
-
-```bash
-python -m pip install "fastapi>=0.115,<1" "httpx>=0.28,<1"
-python -m unittest -v examples.fastapi_chat
-```
+To run the example from a source checkout, follow the [test instructions below](#run-the-full-suite).
 
 ### Try the deletion check in your application
 
@@ -195,16 +190,25 @@ before the first write.
 
 ### Run the full suite
 
+From the repository root, run the storage and portable deletion tests with the
+Python standard library.
+
 ```bash
 python -m unittest discover -v
 ```
 
+Then run the two HTTP tests against the local FastAPI example. Install its
+dependencies in your virtual environment.
+
+```bash
+python -m pip install "fastapi>=0.115,<1" "httpx>=0.28,<1"
+python -m unittest -v examples.fastapi_chat
+```
+
 GitHub Actions runs the suite on Linux with Python 3.10 through 3.14 and on
 Windows and macOS with Python 3.14. A separate step installs the wheel into an
-empty environment and runs the portable deletion test outside the checkout.
-[Current test runs](https://github.com/etorkiyahya/late-reply-check/actions/workflows/tests.yml)
-and the [v0.2.0 test run](https://github.com/etorkiyahya/late-reply-check/actions/runs/46873326733)
-show the result for each version.
+empty environment and runs the portable deletion tests outside the checkout.
+[View test results by platform and Python version](https://github.com/etorkiyahya/late-reply-check/actions/workflows/tests.yml).
 
 The test suite covers concurrent writes and deletion, independent processes, transaction rollback, foreign-key integrity, session isolation, Unicode handling, and persistence after reopening the database.
 
