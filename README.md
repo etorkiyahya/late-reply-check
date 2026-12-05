@@ -34,12 +34,12 @@ If saving commits first, deletion removes the saved replies through foreign-key 
 ## Usage
 
 With Python 3.10 or later, download the wheel from the
-[GitHub release](https://github.com/etorkiyahya/late-reply-check/releases/tag/v0.3.0rc2).
+[GitHub release](https://github.com/etorkiyahya/late-reply-check/releases/tag/v0.3.0rc3).
 Run these commands from the download directory to install it and check the
 bundled SQLite store.
 
 ```bash
-python -m pip install ./late_reply_check-0.3.0rc2-py3-none-any.whl
+python -m pip install ./late_reply_check-0.3.0rc3-py3-none-any.whl
 python -m unittest -v late_reply_contract
 ```
 
@@ -77,6 +77,10 @@ Stop workers running the old version, back up the database and open the same pat
 with the new version. The first opener upgrades the schema in one transaction.
 Session IDs and saved replies keep their values. An interrupted or failed upgrade
 rolls back, so the original database can be opened again after the cause is resolved.
+If SQLite requires integers in an existing `sessions.id` column, opening the
+store raises `sqlite3.DatabaseError` before making schema changes. To test a
+different application's store, use its own factory with the
+[portable deletion check](#try-the-deletion-check-in-your-application).
 
 ## Testing
 
@@ -130,7 +134,7 @@ The test creates synthetic conversations and deletes one of them.
 and `replies(id)` returns a list of the stored texts in order.
 
 For a standalone check, download the
-[two-file test kit](https://github.com/etorkiyahya/late-reply-check/releases/download/v0.3.0rc2/chat-history-check-0.3.0rc2.zip).
+[two-file test kit](https://github.com/etorkiyahya/late-reply-check/releases/download/v0.3.0rc3/chat-history-check-0.3.0rc3.zip).
 Extract it into your test directory and change the example import in
 the included `test_chat_history.py`. With your own factory, the two Python
 files work without installing the reference store. From this repository's checkout,

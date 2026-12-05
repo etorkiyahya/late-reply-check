@@ -65,10 +65,14 @@ class ReplyStore(AbstractContextManager["ReplyStore"]):
                     deleted INTEGER NOT NULL DEFAULT 0
                 )
             """)
-        elif [row[1].lower() for row in sessions if row[5]] != ["id"]:
-            raise sqlite3.DatabaseError("Expected sessions.id as the primary key")
-        elif "deleted" not in {row[1].lower() for row in sessions}:
-            updates.append("ALTER TABLE sessions ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0")
+        else:
+            primary_key = {row[1].lower(): row[2] for row in sessions if row[5]}
+            if primary_key.keys() != {"id"}:
+                raise sqlite3.DatabaseError("Expected sessions.id as the primary key")
+            if not self._session_key_accepts_text(primary_key["id"]):
+                raise sqlite3.DatabaseError("Expected sessions.id to accept text session IDs")
+            if "deleted" not in {row[1].lower() for row in sessions}:
+                updates.append("ALTER TABLE sessions ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0")
 
         replies = {row[1].lower() for row in self._conn.execute("PRAGMA table_info(replies)")}
         if not replies:
@@ -94,6 +98,19 @@ class ReplyStore(AbstractContextManager["ReplyStore"]):
         if "replies_session_id" not in indexes:
             updates.append("CREATE INDEX replies_session_id ON replies(session_id, id)")
         return updates
+
+    def _session_key_accepts_text(self, declared_type: str) -> bool:
+        kind = declared_type.upper()
+        if kind in {"TEXT", "ANY"}:
+            return True
+        if kind == "INTEGER":
+            # A rowid alias has no separate primary-key index and can only store integers.
+            indexes = self._conn.execute("PRAGMA index_list(sessions)")
+            if not any(index[3] == "pk" for index in indexes):
+                return False
+        # table_list and STRICT arrived together. Older engines return no rows.
+        table = self._conn.execute("PRAGMA main.table_list('sessions')").fetchone()
+        return table is None or not table[5]
 
     def _has_reply_cascade(self) -> bool:
         keys = self._conn.execute("PRAGMA foreign_key_list(replies)").fetchall()
