@@ -34,12 +34,12 @@ If saving commits first, deletion removes the saved replies through foreign-key 
 ## Usage
 
 With Python 3.10 or later, download the wheel from the
-[GitHub release](https://github.com/etorkiyahya/late-reply-check/releases/tag/v0.3.0rc3).
+[GitHub release](https://github.com/etorkiyahya/late-reply-check/releases/tag/v0.3.0rc4).
 Run these commands from the download directory to install it and check the
 bundled SQLite store.
 
 ```bash
-python -m pip install ./late_reply_check-0.3.0rc3-py3-none-any.whl
+python -m pip install ./late_reply_check-0.3.0rc4-py3-none-any.whl
 python -m unittest -v late_reply_contract
 ```
 
@@ -104,6 +104,27 @@ To run the example from a source checkout, follow the [test instructions below](
 
 ### Try the deletion check in your application
 
+If your app already has a function that opens a test store, you can run both
+checks from the app's root. Download
+[`late_reply_contract.py`](https://github.com/etorkiyahya/late-reply-check/releases/download/v0.3.0rc4/late_reply_contract.py)
+into that directory, or install the wheel above. The single file uses the Python standard library.
+
+```bash
+python -m late_reply_contract --factory my_application.history:open_test_store -v
+```
+
+Replace `my_application.history:open_test_store` with your module and function.
+The function receives a fresh temporary database path. Each call must open an
+independent, context-managed handle to that path. The test creates and deletes
+synthetic conversations, so point your adapter at the supplied path.
+`open_session()` returns a new string ID, `save_reply(id, text)` returns a
+boolean, `delete_session(id)` commits the deletion, and `replies(id)` returns
+the stored texts in order.
+
+The command prints the selected factory. Both tests passing gives exit code
+`0`. A failing check or an error while running the store gives `1`. An invalid
+factory name or an import failure reported by the argument parser gives `2`.
+
 The worker reads a conversation, the user deletes it, and the worker finishes its
 reply on its original connection. The check expects the write and a later retry
 after reopening the database to be rejected. A second conversation must still
@@ -113,8 +134,10 @@ are distinct and that the new history contains only its own reply, even after
 the old worker retries. Both tests use a fresh temporary database and fix the
 order of operations, so they need no API key or timing delays.
 
-To test your application, save the following as `test_chat_history.py`. Replace
-the example import from `my_application.history` with your own factory.
+To keep both checks in your application's regular `unittest` suite, use
+`test_chat_history.py` from the
+[standalone kit](https://github.com/etorkiyahya/late-reply-check/releases/download/v0.3.0rc4/chat-history-check-0.3.0rc4.zip)
+or save this example under that name.
 
 ```python
 import late_reply_contract
@@ -125,20 +148,9 @@ class TestChatHistory(late_reply_contract.TestStoreContract):
     open_store = staticmethod(open_test_store)
 ```
 
-Run `python -m unittest -v test_chat_history` in your application's test
-environment. Each call to `open_test_store(path)` must open an independent,
-context-managed handle to the same temporary database at the supplied path.
-The test creates synthetic conversations and deletes one of them.
-`open_session()` returns a new string ID,
-`save_reply(id, text)` returns a boolean, `delete_session(id)` commits the deletion,
-and `replies(id)` returns a list of the stored texts in order.
-
-For a standalone check, download the
-[two-file test kit](https://github.com/etorkiyahya/late-reply-check/releases/download/v0.3.0rc3/chat-history-check-0.3.0rc3.zip).
-Extract it into your test directory and change the example import in
-the included `test_chat_history.py`. With your own factory, the two Python
-files work without installing the reference store. From this repository's checkout,
-`python -m unittest -v test_store_contract` runs both scenarios against the reference store.
+Change the example import and run `python -m unittest -v test_chat_history`.
+From this repository's checkout, `python -m unittest -v test_store_contract`
+runs both scenarios against the reference store.
 
 #### Connecting a store with integer conversation IDs
 
@@ -180,8 +192,8 @@ def open_test_store(path):
         yield ChatHistoryAdapter(history)
 ```
 
-In `test_chat_history.py`, use `from history_adapter import open_test_store`.
-Run `python -m unittest -v test_chat_history` from that directory. The test
+Run `python -m late_reply_contract --factory history_adapter:open_test_store -v`
+from the directory containing the adapter. The test
 opens two handles to the same file, closes them, and opens a third. Have
 `open_history(path)` use the supplied test path each time. The adapter should
 call the same write and delete operations as your app and let unexpected errors
