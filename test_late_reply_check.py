@@ -390,5 +390,22 @@ class TestCustomAdapter(unittest.TestCase):
         self.assertFalse(opened[0].exists())
 
 
+class TestReadmeDemo(unittest.TestCase):
+    def test_demo_reproduces_the_documented_results(self) -> None:
+        root = Path(__file__).resolve().parent
+        readme = (root / "README.md").read_text(encoding="utf-8")
+        table = next(block for block in readme.split("\n\n") if block.startswith("| Observation |"))
+        with tempfile.TemporaryDirectory() as directory:
+            run = subprocess.run(
+                [sys.executable, "-E", "-S", "-B", str(root / "deletion_demo.py")],
+                cwd=directory,
+                capture_output=True,
+                check=True,
+                text=True,
+                timeout=30,
+            )
+        self.assertMultiLineEqual(run.stdout.rstrip("\n"), table)
+
+
 if __name__ == "__main__":
     unittest.main()

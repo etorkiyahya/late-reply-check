@@ -1,31 +1,44 @@
 # late-reply-check
 
+**Someone deletes a chat while an AI reply is still generating. Can the worker bring it back?**
+
+Run the same two deletion tests against your own Python chat-history store
+or the included SQLite reference. Both tests retry an old reply after reopening
+the database. One also checks whether the reply can land in a newly created chat.
+
+[Test your own store](#try-the-deletion-check-in-your-application) ·
+[Try the FastAPI endpoint](#try-the-fastapi-example)
+
 [![Tests](https://github.com/etorkiyahya/late-reply-check/actions/workflows/tests.yml/badge.svg)](https://github.com/etorkiyahya/late-reply-check/actions)
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 ![Python](https://img.shields.io/badge/Python-3.10--3.14-blue.svg)
 
-A dependency-free Python and SQLite reference implementation for preventing delayed AI replies from restoring deleted conversation data.
+## What SQLite stored
 
-## The problem
+The app and worker open separate connections to a temporary database. The
+worker reads a message, then the demo runs each possible commit order. After
+both connections close, a new worker retries the reply. A separate read-only
+SQLite connection counts the rows that remain.
 
-When a user deletes a conversation while a background worker is still generating a response, an unsafe persistence operation can restore unwanted data.
+| Observation | Delete first | Reply first |
+| --- | --- | --- |
+| Worker's reply | Rejected | Saved |
+| Retry after reopening | Rejected | Rejected |
+| Stored replies in deleted chat | 0 | 0 |
+| Stored replies in other chat | 1 | 1 |
 
-This project demonstrates a transactional approach to preventing that behavior.
+To reproduce the table, run this command from the project directory with Python
+3.10 or later. You can use a checkout or extract the
+[source ZIP](https://github.com/etorkiyahya/late-reply-check/archive/refs/heads/main.zip).
+The [demo](deletion_demo.py) uses the standard library and synthetic messages.
 
-## Features
-
-- Transactional session validation.
-- Rejection of delayed replies after session deletion.
-- Atomic cascading deletion.
-- Concurrent write and delete protection.
-- Session isolation.
-- Persistent SQLite storage.
-- Unicode support.
-- No external dependencies.
+```bash
+python deletion_demo.py
+```
 
 ## How it works
 
-Both reply persistence and session deletion use SQLite write transactions with BEGIN IMMEDIATE.
+Both reply persistence and session deletion use SQLite write transactions with `BEGIN IMMEDIATE`.
 
 If deletion commits first, subsequent replies are rejected.
 
