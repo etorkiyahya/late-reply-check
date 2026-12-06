@@ -1,10 +1,15 @@
-"""A portable deletion check. Override TestStoreContract.open_store to test your backend."""
+"""Check deletion and late replies against a chat-history store."""
 
+import argparse
+import sys
 import unittest
+from collections.abc import Callable
 from contextlib import AbstractContextManager
+from importlib import import_module
+from importlib.util import find_spec
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Protocol
+from typing import Protocol, cast
 
 
 class HistoryStore(Protocol):
@@ -20,6 +25,22 @@ def open_store(path: Path) -> AbstractContextManager[HistoryStore]:
     from late_reply_check import ReplyStore
 
     return ReplyStore(path)
+
+
+def _load_factory(spec: str) -> Callable[[Path], AbstractContextManager[HistoryStore]]:
+    module_name, _, name = spec.partition(":")
+    if not name.isidentifier() or not all(part.isidentifier() for part in module_name.split(".")):
+        raise argparse.ArgumentTypeError(
+            "expected MODULE:NAME, for example history:open_test_store"
+        )
+    try:
+        module = import_module(module_name)
+    except ImportError as exc:
+        raise argparse.ArgumentTypeError(f"could not import {module_name}: {exc}") from exc
+    factory = getattr(module, name, None)
+    if not callable(factory):
+        raise argparse.ArgumentTypeError(f"{spec} must name a callable store factory")
+    return cast(Callable[[Path], AbstractContextManager[HistoryStore]], factory)
 
 
 class TestStoreContract(unittest.TestCase):
@@ -80,4 +101,26 @@ class TestStoreContract(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="Use -v for individual results. See python -m unittest -h for other test options.",
+        allow_abbrev=False,
+    )
+    parser.add_argument(
+        "--factory",
+        metavar="MODULE:NAME",
+        help="Application callable that opens the temporary database at the supplied path.",
+    )
+    options, test_args = parser.parse_known_args()
+    if options.factory is not None:
+        try:
+            application_factory = _load_factory(options.factory)
+        except argparse.ArgumentTypeError as exc:
+            parser.error(f"--factory: {exc}")
+        TestStoreContract.open_store = staticmethod(lambda path: application_factory(path))
+        print(f"Testing store factory {options.factory}", file=sys.stderr)
+    elif find_spec("late_reply_check") is None:
+        parser.error("Pass --factory MODULE:NAME for your store, or install the reference wheel.")
+    else:
+        print("Testing the bundled SQLite reference store", file=sys.stderr)
+    unittest.main(argv=[sys.argv[0], *test_args])

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0rc4 - 2026-12-06
+
+- Run both portable deletion checks against an application's store with
+  `python -m late_reply_contract --factory module:open_test_store -v`. The
+  command works from the installed wheel or a single Python file in the release.
+  It prints the chosen factory and reports setup errors separately from test failures.
+
 ## 0.3.0rc3 - 2026-12-05
 
 - Opening an existing database checks whether SQLite allows text IDs in the
