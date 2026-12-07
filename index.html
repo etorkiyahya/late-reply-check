@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f5eb">
+  <meta name="description" content="Try both orders of a chat deletion and a delayed reply in a real SQLite database in your browser.">
+  <title>Try late-reply-check</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./playground.css">
+  <script type="module" src="./playground.js"></script>
+</head>
+<body>
+  <header>
+    <a class="wordmark" href="./" aria-label="late-reply-check"><span class="mark" aria-hidden="true">↵</span><bdi>late-reply-check</bdi></a>
+    <nav aria-label="Site">
+      <button id="language" type="button" lang="ar-MA" hidden>الدارجة</button>
+      <a href="https://github.com/etorkiyahya/late-reply-check"><bdi>GitHub</bdi></a>
+    </nav>
+  </header>
+  <main>
+    <h1 data-ar="واش ردّ متأخّر يقدر يرجّع محادثة تمسحات؟">Can a late reply bring back a deleted chat?</h1>
+    <p class="intro" data-ar="اختار شكون يسبق. المتصفح ديالك غادي يجرّب بكود المشروع، يعاود يفتح قاعدة SQLite ويحسب الردود اللي بقاو فكل محادثة.">Choose which operation happens first. Your browser runs the project's Python code, reopens SQLite and counts the replies left in each chat.</p>
+    <div class="experiment">
+      <section class="choices" aria-labelledby="choose">
+        <h2 id="choose" data-ar="شنو يوقع اللّول؟">What happens first?</h2>
+        <button type="button" data-order="delete" aria-pressed="false" disabled>
+          <span><strong data-ar="مسح المحادثة اللّول">Delete the chat first</strong><small data-ar="الردّ مازال كيتوجد ملي كتتمسح المحادثة.">The worker is still writing the reply.</small></span><span class="arrow" aria-hidden="true">→</span>
+        </button>
+        <button type="button" data-order="reply" aria-pressed="false" disabled>
+          <span><strong data-ar="سجّل الردّ اللّول">Save the reply first</strong><small data-ar="الردّ كيتسجّل قبل ما تتمسح المحادثة.">The reply reaches SQLite before deletion.</small></span><span class="arrow" aria-hidden="true">→</span>
+        </button>
+        <p class="note" data-ar="أول تجربة كتحتاج الإنترنت باش يتحمّل Python. كل تجربة كتستعمل جوج محادثات مؤقتة.">The first run downloads Python. Each run uses two temporary chats.</p>
+      </section>
+      <section class="result" aria-labelledby="result-title">
+        <h2 id="result-title" data-ar="من بعد ما تفتحات القاعدة من جديد">After reopening</h2>
+        <p id="status" role="status" aria-live="polite" aria-atomic="true">Choose an order to run the experiment.</p>
+        <div id="observations" hidden>
+          <div class="metric"><strong id="deleted-count"></strong><span id="deleted-label" data-ar="عدد الردود اللي بقاو فالمحادثة المحذوفة">Replies left in the deleted chat</span></div>
+          <dl>
+            <div><dt data-ar="أول محاولة لتسجيل الردّ">Worker's first write</dt><dd id="first-write"></dd></div>
+            <div><dt data-ar="محاولة التسجيل من بعد إعادة الفتح">Retry after reopening</dt><dd id="retry-write"></dd></div>
+            <div><dt data-ar="الردود اللي بقاو فالمحادثة الثانية">Replies left in the other chat</dt><dd id="other-count"></dd></div>
+          </dl>
+        </div>
+      </section>
+    </div>
+    <noscript><p>Enable JavaScript to run SQLite here, or use the local Python instructions below.</p></noscript>
+    <footer>
+      <a href="https://github.com/etorkiyahya/late-reply-check#try-the-deletion-check-in-your-application" data-ar="جرّب الاختبارات على التطبيق ديالك">Test your own chat-history store</a>
+      <a href="https://github.com/etorkiyahya/late-reply-check#what-sqlite-stored" data-ar="شغّل نفس التجربة فـ Python عندك">Run locally with Python</a>
+    </footer>
+  </main>
+</body>
+</html>

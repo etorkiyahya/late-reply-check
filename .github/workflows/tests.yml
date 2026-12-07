@@ -61,3 +61,21 @@ jobs:
           "$check_dir/venv/bin/python" -m pip install --no-deps "$check_dir"/*.whl
           cd "$check_dir"
           ./venv/bin/python -I -m unittest -v late_reply_contract
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Run both SQLite cases in Chrome
+        run: |
+          tools_dir="$RUNNER_TEMP/browser-check"
+          npm install --prefix "$tools_dir" --ignore-scripts --no-save --no-package-lock playwright-core@1.62.1 pyodide@314.0.8
+          python3 -m http.server 8765 --bind 127.0.0.1 > "$RUNNER_TEMP/browser-check-http.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          export NODE_PATH="$tools_dir/node_modules"
+          export PYODIDE_TEST_DIR="$NODE_PATH/pyodide"
+          CHROME_BIN="$(command -v google-chrome)" node check-browser.cjs http://127.0.0.1:8765/
