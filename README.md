@@ -6,6 +6,7 @@ Run the same two deletion tests against your own Python chat-history store
 or the included SQLite reference. Both tests retry an old reply after reopening
 the database. One also checks whether the reply can land in a newly created chat.
 
+[Run the SQLite demo in your browser](https://etorkiyahya.github.io/late-reply-check/) ·
 [Test your own store](#try-the-deletion-check-in-your-application) ·
 [Try the FastAPI endpoint](#try-the-fastapi-example)
 
@@ -14,6 +15,11 @@ the database. One also checks whether the reply can land in a newly created chat
 ![Python](https://img.shields.io/badge/Python-3.10--3.14-blue.svg)
 
 ## What SQLite stored
+
+Open the [browser demo](https://etorkiyahya.github.io/late-reply-check/) and
+choose **Delete the chat first** or **Save the reply first**. It runs the same
+Python code as the command below, on two temporary chats in your browser.
+The first run downloads Python and SQLite. English and Moroccan Arabic are available.
 
 The app and worker open separate connections to a temporary database. The
 worker reads a message, then the demo runs each possible commit order. After
